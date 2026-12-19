@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TCG Radar – Pokémon & Riftbound</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+<style>
+:root{--bg:#0f1226;--s:#191d3a;--s2:#232850;--t:#eef0ff;--m:#9aa0cf;--a:#ff6b4a;--up:#3ddc97;--dn:#ff5d73;--r:14px}
+body.rb{--a:#35c8c2}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(1200px 600px at 80% -10%,#262c63,transparent),var(--bg);color:var(--t);font:15px/1.45 'Bricolage Grotesque',system-ui,sans-serif;min-height:100vh}
+header{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;padding:18px 24px}
+h1{margin:0;font-size:26px;font-weight:800;letter-spacing:-.5px}
+h1 small{display:block;font-size:12px;font-weight:400;color:var(--m);letter-spacing:0}
+.sw{display:flex;background:var(--s);border-radius:99px;padding:4px}
+.sw button{border:0;background:none;color:var(--m);padding:8px 18px;border-radius:99px;font:inherit;font-weight:600;cursor:pointer}
+.sw button.on{background:var(--a);color:#10142a}
+nav{display:flex;gap:6px;padding:0 24px;overflow-x:auto;border-bottom:1px solid var(--s2)}
+nav button{border:0;background:none;color:var(--m);padding:12px 14px;font:inherit;font-weight:600;cursor:pointer;border-bottom:3px solid transparent;white-space:nowrap}
+nav button.on{color:var(--t);border-color:var(--a)}
+main{padding:22px 24px 60px;max-width:1300px;margin:auto}
+.bar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:18px;color:var(--m)}
+input,select,.btn{background:var(--s);color:var(--t);border:1px solid var(--s2);border-radius:10px;padding:9px 12px;font:inherit}
+.btn{background:var(--a);color:#10142a;font-weight:700;border:0;cursor:pointer}
+.btn.g{background:var(--s2);color:var(--t)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:16px}
+.card{background:var(--s);border-radius:var(--r);padding:10px;display:flex;flex-direction:column;gap:6px}
+.card img{width:100%;border-radius:8px;aspect-ratio:5/7;object-fit:cover;background:var(--s2)}
+.card b{font-size:14px}.card span{color:var(--m);font-size:12px}
+.pr{display:flex;justify-content:space-between;align-items:center}
+.dn{color:var(--dn);font-weight:800}.upc{color:var(--up);font-weight:800}
+.card a{color:var(--a);font-size:12px;text-decoration:none;font-weight:600}
+.note{background:var(--s);border-left:4px solid var(--a);padding:12px 16px;border-radius:8px;color:var(--m);margin-bottom:18px}
+.stage{display:flex;flex-direction:column;align-items:center;gap:22px;padding:10px}
+.pack{width:190px;height:300px;border-radius:14px;background:linear-gradient(160deg,var(--a),#6a4cff 70%,#1b1f47);box-shadow:0 20px 50px #0008;display:grid;place-items:center;text-align:center;font-weight:800;font-size:22px;color:#fff;cursor:pointer;transition:transform .3s;padding:14px}
+.pack:hover{transform:rotate(-3deg) scale(1.04)}
+.pack.tear{animation:tear .7s forwards}
+@keyframes tear{40%{transform:scale(1.15) rotate(4deg)}100%{transform:scale(0);opacity:0}}
+.hand{display:flex;flex-wrap:wrap;gap:14px;justify-content:center}
+.c{width:150px;height:210px;perspective:900px;cursor:pointer}
+.ci{position:relative;width:100%;height:100%;transform-style:preserve-3d;transition:transform .6s}
+.c.f .ci{transform:rotateY(180deg)}
+.fa,.fb{position:absolute;inset:0;backface-visibility:hidden;border-radius:10px;overflow:hidden}
+.fa{background:repeating-linear-gradient(45deg,#2a2f66,#2a2f66 8px,#232850 8px,#232850 16px);border:3px solid var(--a)}
+.fb{transform:rotateY(180deg)}.fb img{width:100%;height:100%;object-fit:cover}
+.c.hit.f .fb{box-shadow:0 0 0 3px #ffd34d,0 0 28px #ffd34d}
+.tag{position:absolute;bottom:0;left:0;right:0;background:#000b;font-size:11px;padding:3px 6px}
+video,canvas.pv{width:100%;max-width:480px;border-radius:12px;background:#000}
+.stores{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px}
+.stores .card a{font-size:14px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style></head><body>
+<header>
+ <h1>TCG Radar<small>Acheter bas, revendre haut – prix en euros (Cardmarket)</small></h1>
+ <div class="sw"><button id="gpk" class="on">Pokémon</button><button id="grb">Riftbound</button></div>
+</header>
+<nav id="nav">
+ <button data-t="drops" class="on">Baisses de prix</button><button data-t="open">Ouvrir un booster</button>
+ <button data-t="deck">Mon deck</button><button data-t="scan">Scanner</button><button data-t="shops">Boutiques belges</button>
+</nav>
+<main id="m"></main>
+<script>
+const PK='https://api.pokemontcg.io/v2',RB='https://api.riftcodex.com';
+const $=s=>document.querySelector(s),eur=n=>n==null?'—':n.toFixed(2).replace('.',',')+' €';
+const j=async u=>{const r=await fetch(u);if(!r.ok)throw Error('API '+r.status);return r.json()};
+const cache=async(k,ttl,fn)=>{try{const o=JSON.parse(localStorage.getItem(k));if(o&&Date.now()-o.t<ttl)return o.d}catch{}const d=await fn();try{localStorage.setItem(k,JSON.stringify({t:Date.now(),d}))}catch{}return d};
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let game='pk',tab='drops',timer;
+const store={get:()=>{try{return JSON.parse(localStorage.getItem('deck')||'{}')}catch{return{}}},set:d=>localStorage.setItem('deck',JSON.stringify(d))};
+
+/* ---------- données ---------- */
+const pkMap=c=>({id:'pk'+c.id,name:c.name,img:c.images?.small,big:c.images?.large,rarity:c.rarity||'',set:c.set?.name||'',num:c.number,
+  tr:c.cardmarket?.prices?.trendPrice,a7:c.cardmarket?.prices?.avg7,a30:c.cardmarket?.prices?.avg30,low:c.cardmarket?.prices?.lowPrice,url:c.cardmarket?.url});
+async function pkDrops(){return cache('pkd',15*60e3,async()=>{let all=[];const q=encodeURIComponent('cardmarket.prices.trendPrice:[2 TO *]');
+ for(let p=1;p<=3;p++){const r=await j(`${PK}/cards?q=${q}&orderBy=-set.releaseDate&pageSize=250&page=${p}&select=id,name,number,rarity,set,images,cardmarket`);all.push(...r.data.map(pkMap));if(r.data.length<250)break}return all})}
+const pkSets=()=>cache('pks',864e5,async()=>(await j(`${PK}/sets?orderBy=-releaseDate&select=id,name,releaseDate`)).data.slice(0,40));
+const pkSet=id=>cache('pk_'+id,864e5,async()=>{let all=[];for(let p=1;p<=3;p++){const r=await j(`${PK}/cards?q=set.id:${id}&pageSize=250&page=${p}&select=id,name,number,rarity,set,images,cardmarket`);all.push(...r.data.map(pkMap));if(r.data.length<250)break}return all});
+const rbAll=()=>cache('rb',864e5,async()=>{let all=[],p=1,pages=1;do{const r=await j(`${RB}/cards?page=${p}&size=100`);pages=r.pages||1;all.push(...(r.items||[]).map(c=>({id:'rb'+(c.id||c.riftbound_id),name:c.name,img:c.media?.image_url,big:c.media?.image_url,rarity:c.classification?.rarity||'',set:c.set?.set_id||c.set?.label||'?',num:c.collector_number||c.public_code||''})));p++}while(p<=pages);return all});
+const cmLink=c=>c.url||(c.id.startsWith('rb')?'https://www.cardmarket.com/fr/Riftbound/Products/Search?searchString=':'https://www.cardmarket.com/fr/Pokemon/Products/Search?searchString=')+(c.url?'':encodeURIComponent(c.name));
+const cardHTML=c=>`<div class="card"><img loading="lazy" src="${esc(c.img)}" alt="${esc(c.name)}"><b>${esc(c.name)}</b><span>${esc(c.set)} · ${esc(c.rarity)} ${esc(c.num)}</span>`;
+
+/* ---------- onglets ---------- */
+const views={
+async drops(el){
+ if(game==='rb'){el.innerHTML=`<div class="note">Les prix Riftbound ne sont pas inclus : aucune source gratuite sans clé ne les fournit en euros. Voir le README (section « Prix Riftbound »). En attendant, suivez les tendances sur <a style="color:var(--a)" href="https://www.cardmarket.com/fr/Riftbound" target="_blank">Cardmarket</a>.</div><div id="rbg" class="grid"></div>`;
+  const all=await rbAll();$('#rbg').innerHTML=all.slice(0,60).map(c=>cardHTML(c)+`<a href="${cmLink(c)}" target="_blank">Voir sur Cardmarket</a></div>`).join('');return}
+ el.innerHTML=`<div class="bar"><label>Prix min <input id="mn" type="number" value="3" min="1" style="width:70px"> €</label><label>Baisse min <input id="dp" type="number" value="10" style="width:70px"> %</label>
+  <select id="md"><option value="d">📉 Baisses (à acheter)</option><option value="u">📈 Hausses (à revendre)</option></select><input id="q" placeholder="Rechercher…"><span id="st"></span></div><div id="g" class="grid">Chargement…</div>`;
+ const run=async()=>{let all;try{all=await pkDrops()}catch(e){$('#g').textContent='Erreur API : '+e.message;return}
+  const mn=+$('#mn').value,dp=+$('#dp').value/100,q=$('#q').value.toLowerCase(),up=$('#md').value==='u';
+  const r=all.filter(c=>c.tr>=mn&&c.a30>0&&c.name.toLowerCase().includes(q)).map(c=>({...c,ch:(c.tr-c.a30)/c.a30})).filter(c=>up?c.ch>=dp:c.ch<=-dp).sort((a,b)=>up?b.ch-a.ch:a.ch-b.ch).slice(0,80);
+  $('#st').textContent=`${r.length} cartes · mis à jour ${new Date().toLocaleTimeString('fr-BE')}`;
+  $('#g').innerHTML=r.map(c=>cardHTML(c)+`<div class="pr"><b>${eur(c.tr)}</b><span class="${c.ch<0?'dn':'upc'}">${(c.ch*100).toFixed(0)}%</span></div><span>Moy. 30 j : ${eur(c.a30)} · 7 j : ${eur(c.a7)}</span><a href="${cmLink(c)}" target="_blank">Voir sur Cardmarket</a></div>`).join('')||'Aucune carte avec ces filtres.'};
+ ['mn','dp','md','q'].forEach(i=>$('#'+i).oninput=run);run();clearInterval(timer);timer=setInterval(()=>{localStorage.removeItem('pkd');if(tab==='drops'&&game==='pk')run()},15*60e3)},
+
+async open(el){
+ const sets=game==='pk'?(await pkSets()).map(s=>[s.id,s.name]):[...new Set((await rbAll()).map(c=>c.set))].map(s=>[s,s]);
+ el.innerHTML=`<div class="bar"><select id="ss">${sets.map(s=>`<option value="${esc(s[0])}">${esc(s[1])}</option>`).join('')}</select><button class="btn g" id="all">Tout révéler</button><span>Les cartes ouvertes vont dans « Mon deck ».</span></div>
+  <div class="stage"><div class="pack" id="pack">${game==='pk'?'Booster Pokémon':'Booster Riftbound'}<br>Cliquer pour ouvrir</div><div class="hand" id="hand"></div></div>`;
+ $('#pack').onclick=async()=>{const pk=$('#pack');pk.classList.add('tear');const pool=game==='pk'?await pkSet($('#ss').value):(await rbAll()).filter(c=>c.set===$('#ss').value);
+  const cards=draw(pool);const d=store.get();cards.forEach(c=>{d[c.id]=d[c.id]||{c,n:0};d[c.id].n++});store.set(d);
+  setTimeout(()=>{pk.style.display='none';$('#hand').innerHTML=cards.map(c=>`<div class="c ${hit(c)?'hit':''}"><div class="ci"><div class="fa"></div><div class="fb"><img src="${esc(c.img)}"><div class="tag">${esc(c.name)} ${c.tr?eur(c.tr):''}</div></div></div></div>`).join('');
+   document.querySelectorAll('.c').forEach((e,i)=>e.onclick=()=>e.classList.add('f'));},650)};
+ $('#all').onclick=()=>document.querySelectorAll('.c').forEach((e,i)=>setTimeout(()=>e.classList.add('f'),i*150));
+ $('#ss').onchange=()=>{$('#pack').style.display='';$('#pack').classList.remove('tear');$('#hand').innerHTML=''}},
+
+deck(el){const d=Object.values(store.get());const tot=d.reduce((s,x)=>s+(x.c.tr||0)*x.n,0);
+ el.innerHTML=`<div class="bar"><b>${d.reduce((s,x)=>s+x.n,0)} cartes</b>${tot?`<span>Valeur estimée (Pokémon) : ${eur(tot)}</span>`:''}<button class="btn g" id="clr">Vider</button></div><div class="grid">${d.sort((a,b)=>(b.c.tr||0)-(a.c.tr||0)).map(x=>cardHTML(x.c)+`<div class="pr"><b>×${x.n}</b><span>${eur(x.c.tr)}</span></div></div>`).join('')||'Ton deck est vide : ouvre un booster !'}</div>`;
+ $('#clr').onclick=()=>{if(confirm('Vider le deck ?')){store.set({});views.deck(el)}}},
+
+shops(el){const S=[['MagicFranco','La Louvière (Hainaut) – boutique physique et en ligne, Pokémon et autres TCG, livraison en Belgique.','https://magicfranco.be'],
+ ['Smyths Toys Belgique','Boosters Riftbound et Pokémon en grande distribution, site belge dédié.','https://www.smythstoys.com/be/'],
+ ['Cardmarket','Place de marché européenne : référence des prix de ce site, avec filtre par pays du vendeur.','https://www.cardmarket.com/fr']];
+ el.innerHTML=`<div class="note">Liste de départ vérifiée. Ajoute tes boutiques locales dans le tableau <code>S</code> de ce fichier (fonction <code>shops</code>).</div><div class="stores">${S.map(s=>`<div class="card"><b>${s[0]}</b><span>${s[1]}</span><a href="${s[2]}" target="_blank">Ouvrir le site</a></div>`).join('')}</div>`},
+
+scan(el){el.innerHTML=`<div class="note">Photographie la carte (nom lisible, bien éclairée). L'OCR lit le nom et le numéro, puis cherche la carte pour ${game==='pk'?'Pokémon (noms anglais)':'Riftbound'}.</div>
+ <div class="bar"><button class="btn" id="cam">Démarrer la caméra</button><button class="btn" id="snap" disabled>Scanner</button><input type="file" id="fi" accept="image/*" capture="environment"><span id="ss"></span></div>
+ <video id="v" playsinline muted></video><canvas class="pv" id="cv" hidden></canvas><div id="res" class="grid" style="margin-top:18px"></div>`;
+ let stream;$('#cam').onclick=async()=>{try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});$('#v').srcObject=stream;$('#v').play();$('#snap').disabled=false}catch(e){$('#ss').textContent='Caméra refusée : utilise le bouton fichier.'}};
+ $('#snap').onclick=()=>{const v=$('#v'),c=$('#cv');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);ocr(c)};
+ $('#fi').onchange=e=>{const f=e.target.files[0];if(!f)return;const im=new Image();im.onload=()=>{const c=$('#cv');c.width=im.width;c.height=im.height;c.getContext('2d').drawImage(im,0,0);ocr(c)};im.src=URL.createObjectURL(f)}}
+};
+
+/* ---------- tirage booster ---------- */
+const pick=a=>a[Math.floor(Math.random()*a.length)],many=(a,n)=>Array.from({length:n},()=>pick(a));
+const isC=c=>/^common$/i.test(c.rarity),isU=c=>/^uncommon$/i.test(c.rarity),hit=c=>c.rarity&&!isC(c)&&!isU(c)&&!/^rare$/i.test(c.rarity);
+function wpick(pool,wf){const by={};pool.forEach(c=>(by[c.rarity]=by[c.rarity]||[]).push(c));const ks=Object.keys(by),w=ks.map(wf),t=w.reduce((a,b)=>a+b,0);let r=Math.random()*t;for(let i=0;i<ks.length;i++){if((r-=w[i])<0)return pick(by[ks[i]])}return pick(pool)}
+function draw(pool){const C=pool.filter(isC),U=pool.filter(isU),R=pool.filter(c=>!isC(c)&&!isU(c));const any=C.concat(U).length?C.concat(U):pool;
+ if(game==='pk'){const w=r=>/special illustration/i.test(r)?2:/hyper|secret/i.test(r)?1.5:/illustration/i.test(r)?6:/ultra|ex$/i.test(r)?8:/double/i.test(r)?12:/holo/i.test(r)?20:70;
+  return [...many(C.length?C:any,4),...many(U.length?U:any,3),pick(any),wpick(R.length?R:pool,w)]}
+ const w=r=>/epic/i.test(r)?25:/rare/i.test(r)?75:/overnumbered|alt|signature/i.test(r)?4:10;
+ return [...many(C.length?C:any,8),...many(U.length?U:any,3),wpick(R.length?R:pool,w),wpick(R.length?R:pool,w),pick(pool)]}
+
+/* ---------- OCR ---------- */
+async function ocr(cv){const st=$('#ss');st.textContent='Lecture de la carte…';
+ try{const {data}=await Tesseract.recognize(cv,'eng');const num=(data.text.match(/(\d{1,3})\s*\/\s*(\d{1,3})/)||[])[1];
+  const cand=[...new Set(data.text.split('\n').map(l=>l.replace(/[^A-Za-zÀ-ÿ' -]/g,' ').replace(/\s+/g,' ').trim()).filter(l=>l.length>=4))].slice(0,6);
+  let found=[];
+  for(const n of cand){if(game==='pk'){const w=n.split(' ').slice(0,2).join(' ');const r=await j(`${PK}/cards?q=${encodeURIComponent(`name:"${w}*"`+(num?` number:${+num}`:''))}&pageSize=12&select=id,name,number,rarity,set,images,cardmarket`);found=r.data.map(pkMap)}
+   else{const all=await rbAll();found=all.filter(c=>c.name.toLowerCase().includes(n.toLowerCase())||n.toLowerCase().includes(c.name.toLowerCase())).slice(0,12)}
+   if(found.length)break}
+  st.textContent=found.length?`${found.length} résultat(s)`:'Carte non reconnue : rapproche-toi, évite les reflets. Texte lu : '+cand.join(' | ');
+  $('#res').innerHTML=found.map(c=>cardHTML(c)+`<div class="pr"><b>${eur(c.tr)}</b></div><a href="${cmLink(c)}" target="_blank">Voir sur Cardmarket</a></div>`).join('')}catch(e){st.textContent='Erreur : '+e.message}}
+
+/* ---------- navigation ---------- */
+async function go(){const el=$('#m');document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===tab));
+ document.body.classList.toggle('rb',game==='rb');$('#gpk').classList.toggle('on',game==='pk');$('#grb').classList.toggle('on',game==='rb');
+ el.innerHTML='Chargement…';try{await views[tab](el)}catch(e){el.innerHTML=`<div class="note">Erreur de chargement : ${esc(e.message)}. Réessaie dans un instant (limite de l'API gratuite).</div>`}}
+document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;go()});
+$('#gpk').onclick=()=>{game='pk';go()};$('#grb').onclick=()=>{game='rb';go()};
+go();
+</script></body></html>
